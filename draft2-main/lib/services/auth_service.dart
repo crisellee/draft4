@@ -31,8 +31,13 @@ class AuthService {
     return await _auth.signInWithCredential(credential);
   }
 
-  Future<void> signOut() {
-    return _auth.signOut();
+  Future<void> signOut() async {
+    try {
+      await _googleSignIn.signOut();
+    } catch (e) {
+      print('Error signing out of Google: $e');
+    }
+    await _auth.signOut();
   }
 
   User? getCurrentUser() {

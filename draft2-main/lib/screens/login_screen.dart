@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:chat_ui_v2/services/auth_service.dart';
@@ -48,67 +47,58 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _signInWithGoogle() async {
-    setState(() {
-      _loading = true;
-      _error = '';
-    });
-    try {
-      await _auth.signInWithGoogle();
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const PersonaSelectionScreen()),
-      );
-    } on FirebaseAuthException catch (e) {
-      if (e.code != 'sign_in_canceled') {
-        setState(() {
-          _error = e.message ?? 'An unknown error occurred.';
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _error = 'Error: $e';
-      });
-    } finally {
-      setState(() {
-        _loading = false;
-      });
-    }
-  }
-
   void _forgotPassword() {
     final TextEditingController emailController = TextEditingController();
+    String dialogError = '';
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset Password'),
-        content: TextField(
-          controller: emailController,
-          decoration: const InputDecoration(hintText: 'Enter your email'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              try {
-                await FirebaseAuth.instance.sendPasswordResetEmail(email: emailController.text);
-                if (mounted) Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Password reset email sent.')),
-                );
-              } on FirebaseAuthException catch (e) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(e.message ?? 'An error occurred.')),
-                );
-              }
-            },
-            child: const Text('Send'),
-          ),
-        ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: const Text('Reset Password'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: emailController,
+                  decoration: const InputDecoration(hintText: 'Enter your email'),
+                ),
+                if (dialogError.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8.0),
+                    child: Text(
+                      dialogError,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  try {
+                    await FirebaseAuth.instance
+                        .sendPasswordResetEmail(email: emailController.text);
+                    if (mounted) Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Password reset email sent.')),
+                    );
+                  } on FirebaseAuthException catch (e) {
+                    setState(() {
+                      dialogError = e.message ?? 'An error occurred.';
+                    });
+                  }
+                },
+                child: const Text('Send'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -125,7 +115,6 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                // Replace with your logo
                 Icon(Icons.chat_bubble_outline, size: 100, color: Colors.teal[600]),
                 const SizedBox(height: 20),
                 Text(
@@ -206,31 +195,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     _error,
                     style: const TextStyle(color: Colors.red, fontSize: 14.0),
                   ),
-                const SizedBox(height: 20),
-                const Row(
-                  children: [
-                    Expanded(child: Divider()),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8.0),
-                      child: Text('OR'),
-                    ),
-                    Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(horizontal: 50, vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: Image.asset('assets/google_logo.png', height: 24), // Add google logo to assets
-                  label: const Text('Sign in with Google'),
-                  onPressed: _signInWithGoogle,
-                ),
                 const SizedBox(height: 20),
                 TextButton(
                   child: Text(

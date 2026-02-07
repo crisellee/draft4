@@ -1,8 +1,11 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 class InputBar extends StatefulWidget {
-  final Function(String) onSendMessage;
+  final Function(String, String?) onSendMessage;
 
   const InputBar({Key? key, required this.onSendMessage}) : super(key: key);
 
@@ -15,6 +18,7 @@ class _InputBarState extends State<InputBar> {
   final SpeechToText _speechToText = SpeechToText();
   bool _isListening = false;
   bool _canSend = false;
+  Uint8List? _selectedImageData;
 
   @override
   void initState() {
@@ -22,7 +26,7 @@ class _InputBarState extends State<InputBar> {
     _speechToText.initialize();
     _textController.addListener(() {
       setState(() {
-        _canSend = _textController.text.trim().isNotEmpty;
+        _canSend = _textController.text.trim().isNotEmpty || _selectedImageData != null;
       });
     });
   }
@@ -36,9 +40,17 @@ class _InputBarState extends State<InputBar> {
 
   void _sendMessage() {
     final text = _textController.text.trim();
-    if (text.isNotEmpty) {
-      widget.onSendMessage(text);
+    String? imageBase64;
+    if (_selectedImageData != null) {
+      imageBase64 = base64Encode(_selectedImageData!);
+    }
+
+    if (text.isNotEmpty || imageBase64 != null) {
+      widget.onSendMessage(text, imageBase64);
       _textController.clear();
+      setState(() {
+        _selectedImageData = null;
+      });
     }
   }
 
@@ -59,34 +71,78 @@ class _InputBarState extends State<InputBar> {
     }
   }
 
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      final imageData = await pickedFile.readAsBytes();
+      setState(() {
+        _selectedImageData = imageData;
+        _canSend = true;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(8.0),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: TextField(
-              controller: _textController,
-              decoration: InputDecoration(
-                hintText: 'Type your Message...',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-              onSubmitted: (value) => _sendMessage(),
+          if (_selectedImageData != null)
+            Stack(
+              children: [
+                Image.memory(
+                  _selectedImageData!,
+                  height: 100,
+                  width: 100,
+                  fit: BoxFit.cover,
+                ),
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      setState(() {
+                        _selectedImageData = null;
+                        _canSend = _textController.text.trim().isNotEmpty;
+                      });
+                    },
+                  ),
+                ),
+              ],
             ),
-          ),
-          IconButton(
-            icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
-            onPressed: _listen,
-          ),
-          const SizedBox(width: 8),
-          FloatingActionButton(
-            onPressed: _canSend ? _sendMessage : null,
-            mini: true,
-            backgroundColor: _canSend ? Colors.blue : Colors.grey,
-            elevation: _canSend ? 6 : 0,
-            child: const Icon(Icons.send),
+          Row(
+            children: [
+              IconButton(
+                icon: const Icon(Icons.image),
+                onPressed: _pickImage,
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _textController,
+                  decoration: InputDecoration(
+                    hintText: 'Type your Message...',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                  onSubmitted: (value) => _sendMessage(),
+                ),
+              ),
+              IconButton(
+                icon: Icon(_isListening ? Icons.mic_off : Icons.mic),
+                onPressed: _listen,
+              ),
+              const SizedBox(width: 8),
+              FloatingActionButton(
+                onPressed: _canSend ? _sendMessage : null,
+                mini: true,
+                backgroundColor: _canSend ? Colors.blue : Colors.grey,
+                elevation: _canSend ? 6 : 0,
+                child: const Icon(Icons.send),
+              ),
+            ],
           ),
         ],
       ),

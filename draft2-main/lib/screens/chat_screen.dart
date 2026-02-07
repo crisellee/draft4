@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart'; // kIsWeb
 class ChatScreen extends StatefulWidget {
   final String persona;
   final Color? bubbleColor;
+
   const ChatScreen({super.key, required this.persona, this.bubbleColor});
 
   @override
@@ -40,14 +41,11 @@ class _ChatScreenState extends State<ChatScreen> {
         .join('\n');
 
     if (kIsWeb) {
-      // Web: share text only
       await Share.share(chatContent, subject: 'Chat with ${widget.persona}');
     } else {
-      // Mobile: optionally save file and share text
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/chat_with_${widget.persona}.txt');
       await file.writeAsString(chatContent);
-
       await Share.share(chatContent, subject: 'Chat with ${widget.persona}');
     }
   }
@@ -77,6 +75,33 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _clearConversation() async {
+    final shouldClear = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Clear Conversation'),
+          content: const Text('Are you sure you want to delete this conversation?'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Clear'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldClear == true) {
+      await _chatService.clearChat(widget.persona);
+      _sendGreetingIfEmpty();
+    }
   }
 
   Future<void> _sendGreetingIfEmpty() async {
@@ -135,11 +160,12 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  Future<void> handleSend(String text) async {
+  Future<void> handleSend(String text, String? imageBase64) async {
     final userMessage = ChatMessage(
       text: text,
       role: 'user',
       timestamp: DateTime.now(),
+      imageData: imageBase64,
     );
     await _chatService.saveMessage(userMessage, widget.persona);
 
@@ -179,6 +205,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 _exportChat();
               } else if (value == 'color') {
                 _showColorPicker();
+              } else if (value == 'clear') {
+                _clearConversation();
               }
             },
             itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
@@ -189,6 +217,10 @@ class _ChatScreenState extends State<ChatScreen> {
               const PopupMenuItem<String>(
                 value: 'color',
                 child: Text('Set Bubble Color'),
+              ),
+              const PopupMenuItem<String>(
+                value: 'clear',
+                child: Text('Clear Conversation'),
               ),
             ],
           ),

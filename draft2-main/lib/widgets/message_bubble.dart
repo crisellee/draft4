@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -30,12 +32,15 @@ class _MessageBubbleState extends State<MessageBubble> {
     });
   }
 
+  Color _getTextColor(Color backgroundColor) {
+    return backgroundColor.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+  }
+
   void _speak() async {
     if (widget.message.text.isNotEmpty) {
       setState(() {
         _isPlaying = true;
       });
-      // Explicitly set the language to Filipino (Philippines)
       await _flutterTts.setLanguage("fil-PH");
       await _flutterTts.speak(widget.message.text);
     }
@@ -65,6 +70,11 @@ class _MessageBubbleState extends State<MessageBubble> {
 
   @override
   Widget build(BuildContext context) {
+    final bubbleColor = widget.message.role == 'user'
+        ? Colors.blue[300]!
+        : widget.bubbleColor ?? Colors.green[100]!;
+    final textColor = _getTextColor(bubbleColor);
+
     return Align(
       alignment: widget.message.role == 'user'
           ? Alignment.centerRight
@@ -73,40 +83,35 @@ class _MessageBubbleState extends State<MessageBubble> {
         margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: widget.message.role == 'user'
-              ? Colors.blue[300]
-              : widget.bubbleColor ?? Colors.green[100],
+          color: bubbleColor,
           borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (widget.message.imageUrl != null)
-              Image.network(
-                widget.message.imageUrl!,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
-                },
+            if (widget.message.imageData != null)
+              Image.memory(
+                base64Decode(widget.message.imageData!),
+                height: 200,
+                width: 200,
+                fit: BoxFit.cover,
               ),
             if (widget.message.text.isNotEmpty)
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    child: Text(widget.message.text, style: const TextStyle(fontSize: 16)),
+                    child: Text(widget.message.text, style: TextStyle(fontSize: 16, color: textColor)),
                   ),
                   if (widget.message.role != 'user')
                     Row(
                       children: [
                         IconButton(
-                          icon: Icon(_isPlaying ? Icons.stop : Icons.volume_up),
+                          icon: Icon(_isPlaying ? Icons.stop : Icons.volume_up, color: textColor),
                           onPressed: _isPlaying ? _stop : _speak,
                         ),
                         IconButton(
-                          icon: Icon(_wasCopied ? Icons.check : Icons.copy),
+                          icon: Icon(_wasCopied ? Icons.check : Icons.copy, color: textColor),
                           onPressed: _copyToClipboard,
                         ),
                       ],

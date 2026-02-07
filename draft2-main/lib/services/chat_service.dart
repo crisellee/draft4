@@ -7,11 +7,10 @@ class ChatService {
 
   User? get currentUser => FirebaseAuth.instance.currentUser;
 
-  // Get chat history for a specific persona, now with safe parsing.
   Stream<List<ChatMessage>> getChatHistory(String persona) {
     final user = currentUser;
     if (user == null) {
-      return Stream.value([]); // Return empty stream if no user is logged in
+      return Stream.value([]);
     }
     return _firestore
         .collection('chats')
@@ -24,7 +23,6 @@ class ChatService {
     });
   }
 
-  // Save a new message to the history, now using the safe toFirestore method.
   Future<void> saveMessage(ChatMessage message, String persona) async {
     final user = currentUser;
     if (user == null) return;
@@ -34,5 +32,22 @@ class ChatService {
         .doc(user.uid)
         .collection(persona)
         .add(message.toFirestore());
+  }
+
+  Future<void> clearChat(String persona) async {
+    final user = currentUser;
+    if (user == null) return;
+
+    final snapshot = await _firestore
+        .collection('chats')
+        .doc(user.uid)
+        .collection(persona)
+        .get();
+
+    final batch = _firestore.batch();
+    for (final doc in snapshot.docs) {
+      batch.delete(doc.reference);
+    }
+    await batch.commit();
   }
 }

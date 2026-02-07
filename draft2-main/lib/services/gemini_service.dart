@@ -3,15 +3,29 @@ import 'package:http/http.dart' as http;
 import '../models/chat_message.dart';
 
 class GeminiService {
-  static const String apiKey = 'AIzaSyCXcOEo7JiaDPrQDcQX2or3V1LHq1G-SFs'; // Replace with your actual API key
+  // TODO: Replace with your actual API key.
+  // For more information, see https://ai.google.dev/tutorials/get_started_dart
+  static const String apiKey = 'YOUR_API_KEY_HERE';
   static const String apiUrl =
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-pro-vision:generateContent';
 
   static List<Map<String, dynamic>> _formatMessages(List<ChatMessage> messages) {
     return messages.map((msg) {
+      List<Map<String, dynamic>> parts = [];
+      if (msg.text.isNotEmpty) {
+        parts.add({'text': msg.text});
+      }
+      if (msg.imageData != null) {
+        parts.add({
+          'inline_data': {
+            'mime_type': 'image/jpeg',
+            'data': msg.imageData,
+          }
+        });
+      }
       return {
         'role': msg.role,
-        'parts': [{'text': msg.text}],
+        'parts': parts,
       };
     }).toList();
   }
@@ -20,6 +34,9 @@ class GeminiService {
     List<ChatMessage> conversationHistory, {
     String? persona,
   }) async {
+    if (apiKey == 'YOUR_API_KEY_HERE') {
+      return 'Error: Please provide your API key in gemini_service.dart';
+    }
     if (conversationHistory.isEmpty) {
       return 'Error: Conversation history cannot be empty.';
     }
@@ -41,7 +58,7 @@ class GeminiService {
         'temperature': 0.7,
         'topK': 1,
         'topP': 1,
-        'maxOutputTokens': 1024,
+        'maxOutputTokens': 2048,
       }
     };
 
@@ -61,7 +78,6 @@ class GeminiService {
         }
       } else {
         final errorData = jsonDecode(response.body);
-        // ✅ Provide a more helpful error message
         return 'Error from AI Service: ${errorData['error']?['message'] ?? 'Unknown API error'}';
       }
     } catch (e) {
